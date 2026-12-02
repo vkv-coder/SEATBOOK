@@ -490,6 +490,29 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--t
   </div>
 </div>
 
+<!-- ── PRIVACY SETTINGS MODAL ── -->
+<div class="modal-overlay" id="privacy-modal" onclick="closePrivacyModal(event)">
+  <div class="modal-panel">
+    <button class="modal-close" onclick="closePrivacyModal()">×</button>
+    <div class="modal-title">🔒 Closed-group event</div>
+    <div class="modal-sub" id="privacy-event-name"></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;margin-bottom:16px;">
+      <input type="checkbox" id="privacy-unlisted" style="width:16px;height:16px;">
+      Unlisted — hide from khursilo.in's homepage (booking link still works)
+    </label>
+    <div class="field-group">
+      <div class="field-label" id="privacy-code-status">No access code set</div>
+      <input class="input-field" type="text" id="privacy-code-input" placeholder="Enter a new code to set/replace it" maxlength="40">
+      <label id="privacy-remove-wrap" style="display:none;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;">
+        <input type="checkbox" id="privacy-remove-code" style="width:14px;height:14px;">
+        Remove the access code (make booking open to anyone with the link)
+      </label>
+    </div>
+    <div id="privacy-err" style="display:none;color:var(--red);font-size:12px;margin-bottom:10px;"></div>
+    <button class="btn-primary" style="width:100%;" onclick="savePrivacySettings()" id="privacy-save-btn">Save</button>
+  </div>
+</div>
+
 <!-- ── MEMBER LIST MODAL ── -->
 <div class="modal-overlay" id="member-modal" onclick="closeMemberModal(event)">
   <div class="modal-panel" style="max-height:90vh;overflow-y:auto;padding-bottom:40px;">
@@ -822,7 +845,7 @@ async function loadDashboard(){
   const recentCutoff = sevenDaysAgo.toISOString().split('T')[0];
   let allEventsData = [];
   let fetchErr = null;
-  const EV_COLS='id,organiser_id,hall_id,name,description,event_date,event_time,mode,booking_open,booking_close,status,created_at,seat_price_map,event_type,from_date,to_date,cancellation_policy,image_url,payment_mode,payment_instructions,blocked_seats,slug,payment_qr_url,access_code_required';
+  const EV_COLS='id,organiser_id,hall_id,name,description,event_date,event_time,mode,booking_open,booking_close,status,created_at,seat_price_map,event_type,from_date,to_date,cancellation_policy,image_url,payment_mode,payment_instructions,blocked_seats,slug,payment_qr_url,access_code_required,is_unlisted';
   if(!showAll){
     const [r1, r2] = await Promise.all([
       sb.from('kh_events').select(EV_COLS).eq('organiser_id', currentOrganiser.id)
@@ -1051,6 +1074,7 @@ function buildEventCard(event, bookings){
       <button class="qa-btn" onclick="downloadCSV('${eid}')"><div class="qa-icon">📥</div><div class="qa-label">Download CSV</div></button>
       <button class="qa-btn" onclick="shareLink('${eid}')"><div class="qa-icon">🔗</div><div class="qa-label">Share booking link</div></button>
       <button class="qa-btn" onclick="toggleBooking('${eid}',this)"><div class="qa-icon">${event.status==='active'?'🔒':'🔓'}</div><div class="qa-label">${event.status==='active'?'Close booking':'Open booking'}</div></button>
+      <button class="qa-btn" onclick="openPrivacyModal('${eid}')"><div class="qa-icon">${event.is_unlisted||event.access_code_required?'🔒':'🌐'}</div><div class="qa-label">Closed-group settings</div></button>
       <button class="qa-btn" onclick="openWalkin('${eid}')" style="grid-column:span 2;background:rgba(43,111,212,0.07);border-color:rgba(43,111,212,0.2);"><div class="qa-icon">🚶</div><div class="qa-label" style="color:#2b6fd4;">Walk-in Booking</div></button>
       <button class="qa-btn" onclick="openComplimentary('${eid}')" style="grid-column:span 2;background:rgba(46,158,96,0.07);border-color:rgba(46,158,96,0.2);"><div class="qa-icon">🎟</div><div class="qa-label" style="color:var(--green);">Complimentary Tickets</div></button>
       <button class="qa-btn" onclick="openPendingPayments('${eid}')" style="grid-column:span 2;background:rgba(200,134,10,0.07);border-color:rgba(200,134,10,0.2);"><div class="qa-icon">💳</div><div class="qa-label" style="color:var(--accent);">Confirm Manual Payments</div></button>
@@ -1293,6 +1317,58 @@ async function cancelEvent(eid){
   if(error){ showToast('Error: '+error.message); return; }
   ev.event.status = 'closed';
   showToast('Event cancelled — removed from homepage.');
+  loadDashboard();
+}
+
+// ── PRIVACY SETTINGS (unlisted / access code) ──
+let privacyEventId = null;
+
+function openPrivacyModal(eid){
+  const ev = allEvents.find(e=>e.event.id===eid);
+  if(!ev) return;
+  privacyEventId = eid;
+  document.getElementById('privacy-event-name').textContent = ev.event.name;
+  document.getElementById('privacy-unlisted').checked = !!ev.event.is_unlisted;
+  document.getElementById('privacy-code-input').value = '';
+  document.getElementById('privacy-remove-code').checked = false;
+  const hasCode = !!ev.event.access_code_required;
+  document.getElementById('privacy-code-status').textContent = hasCode ? '🔑 An access code is currently set' : 'No access code set';
+  document.getElementById('privacy-remove-wrap').style.display = hasCode ? 'flex' : 'none';
+  document.getElementById('privacy-err').style.display = 'none';
+  document.getElementById('privacy-modal').classList.add('show');
+}
+
+function closePrivacyModal(e){
+  if(e && e.target !== document.getElementById('privacy-modal')) return;
+  document.getElementById('privacy-modal').classList.remove('show');
+}
+
+async function savePrivacySettings(){
+  const ev = allEvents.find(e=>e.event.id===privacyEventId);
+  if(!ev) return;
+  const errEl = document.getElementById('privacy-err');
+  errEl.style.display = 'none';
+  const newCode = document.getElementById('privacy-code-input').value.trim();
+  const removeCode = document.getElementById('privacy-remove-code').checked;
+  if(newCode && removeCode){
+    errEl.textContent = 'Enter a new code OR remove the existing one, not both.';
+    errEl.style.display = 'block';
+    return;
+  }
+  const update = { is_unlisted: document.getElementById('privacy-unlisted').checked };
+  if(newCode) update.access_code = newCode;
+  else if(removeCode) update.access_code = null;
+
+  const btn = document.getElementById('privacy-save-btn');
+  btn.textContent = 'Saving…'; btn.disabled = true;
+  const {error} = await sb.from('kh_events').update(update).eq('id', privacyEventId);
+  btn.textContent = 'Save'; btn.disabled = false;
+  if(error){ errEl.textContent = 'Error: '+error.message; errEl.style.display = 'block'; return; }
+
+  ev.event.is_unlisted = update.is_unlisted;
+  if('access_code' in update) ev.event.access_code_required = !!update.access_code;
+  closePrivacyModal();
+  showToast('Privacy settings saved.');
   loadDashboard();
 }
 

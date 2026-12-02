@@ -485,6 +485,23 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--t
       </div>
     </div>
 
+    <!-- Privacy: closed-group events -->
+    <div class="form-card">
+      <div class="form-card-title">🔒 Closed-group event?</div>
+      <div class="info-box blue" style="margin-bottom:12px;font-size:11px;">
+        Use this for events meant only for a specific group (society members, invitees), not the general public.
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer;margin-bottom:12px;">
+        <input type="checkbox" id="ev-unlisted" style="width:16px;height:16px;accent-color:var(--accent);">
+        Unlisted — don't show this event on khursilo.in's homepage. It still opens normally for anyone you send the booking link to.
+      </label>
+      <div class="field-group" style="margin:0;">
+        <div class="field-label">Access code (optional)</div>
+        <input class="input-field" type="text" id="ev-access-code" placeholder="e.g. SOCIETY2026" maxlength="40">
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">If set, anyone opening the booking link must type this code before they can book. Share it with your group separately from the link.</div>
+      </div>
+    </div>
+
   </div>
   <div class="bottom-nav">
     <button class="btn-primary" onclick="goStep(2)">Next →</button>
@@ -670,6 +687,7 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--t
       <div class="link-url" id="success-link">—</div>
       <button class="link-copy" onclick="copyLink()">Copy</button>
     </div>
+    <div id="success-code-note" style="display:none;width:100%;background:#fff8e6;border:1px solid #f0d58c;border-radius:var(--rsm);padding:10px 12px;font-size:12px;color:#7a5c00;margin-bottom:8px;"></div>
     <button onclick="shareWhatsApp()" style="width:100%;padding:13px;background:#25d366;color:#fff;border:none;border-radius:var(--rsm);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px;">
       📱 Share on WhatsApp
     </button>
@@ -1342,6 +1360,8 @@ async function publishEvent() {
       payment_mode: paymentMethod === 'manual' ? 'manual' : null,
       payment_instructions: paymentMethod === 'manual' ? document.getElementById('pay-instructions').value.trim() : null,
       slug: document.getElementById('ev-slug').value.trim() ? document.getElementById('ev-slug').value.trim().toLowerCase() : null,
+      is_unlisted: document.getElementById('ev-unlisted').checked,
+      access_code: document.getElementById('ev-access-code').value.trim() || null,
       created_at: new Date().toISOString()
     };
 
@@ -1386,6 +1406,13 @@ async function publishEvent() {
 
     const bookingUrl = ev.slug ? `https://khursilo.in/booking.html?e=${ev.slug}` : `https://khursilo.in/booking.html?event=${ev.id}`;
     document.getElementById('success-link').textContent = bookingUrl;
+    const codeNote = document.getElementById('success-code-note');
+    if (insertData.access_code) {
+      codeNote.textContent = '🔑 Access code: ' + insertData.access_code + ' — share this with your group separately from the link above.';
+      codeNote.style.display = 'block';
+    } else {
+      codeNote.style.display = 'none';
+    }
     showScreen('screen-success');
 
   } catch(e) {
