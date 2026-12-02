@@ -1,10 +1,23 @@
 -- ═══════════════════════════════════════════════════════════════
--- Khursilo Security Setup — Run once in Supabase SQL Editor
--- Dashboard → SQL Editor → New query → paste → Run
+-- Khursilo Security Setup — ORIGINAL day-1 version, HISTORICAL ONLY
+-- DO NOT re-run this file as-is: several policies below were later
+-- found too permissive and have since been locked down by dated
+-- migrations (kh_admin_lockdown_migration.sql,
+-- organiser_scoped_access_migration.sql, kh_halls_organiser_scoping.sql,
+-- kh_bookings_insert_lockdown.sql, kh_bookings_payment_lockdown.sql,
+-- kh_attendance_lockdown.sql, kh_booking_integrity_migration.sql).
+-- Those files are the current source of truth for RLS on these tables.
+-- Kept here only for: the kh_admin_tokens table shape and
+-- verify_booking_amount(), which are still accurate.
 -- ═══════════════════════════════════════════════════════════════
 
 
 -- ── 1. Admin session tokens table ──────────────────────────────
+-- Table shape only — intentionally NO permissive policies below.
+-- Live access is service_role-only via the kh-admin-auth Edge Function
+-- (login/verify/logout). The original anon-readable/writable policies
+-- here let anyone forge a valid admin session without the PIN; they were
+-- dropped live by kh_admin_lockdown_migration.sql and must stay dropped.
 CREATE TABLE IF NOT EXISTS kh_admin_tokens (
   id         uuid DEFAULT gen_random_uuid() PRIMARY KEY,
   token      text NOT NULL UNIQUE,
@@ -13,15 +26,7 @@ CREATE TABLE IF NOT EXISTS kh_admin_tokens (
 );
 
 ALTER TABLE kh_admin_tokens ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "admin_token_select" ON kh_admin_tokens
-  FOR SELECT USING (true);
-
-CREATE POLICY "admin_token_insert" ON kh_admin_tokens
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "admin_token_delete" ON kh_admin_tokens
-  FOR DELETE USING (true);
+REVOKE ALL ON kh_admin_tokens FROM anon;
 
 CREATE INDEX IF NOT EXISTS idx_admin_tokens_expires ON kh_admin_tokens (expires_at);
 
@@ -60,74 +65,11 @@ $$;
 GRANT EXECUTE ON FUNCTION verify_booking_amount(uuid, text[]) TO anon;
 
 
--- ── 3. Row Level Security ───────────────────────────────────────
--- Strategy: allow SELECT/INSERT/UPDATE from anon (app uses anon key for all
--- operations). Block DELETE entirely — no app flow ever needs to delete rows.
--- This prevents bulk-deletion attacks even if the anon key is discovered.
---
--- Run each block; if a policy already exists the CREATE will error — that's
--- fine, just skip that line and continue.
-
--- kh_halls
-ALTER TABLE kh_halls ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "halls_select" ON kh_halls
-  FOR SELECT USING (true);
-
-CREATE POLICY "halls_insert" ON kh_halls
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "halls_update" ON kh_halls
-  FOR UPDATE USING (true) WITH CHECK (true);
-
--- No DELETE policy → anon cannot delete halls
-
--- kh_events
-ALTER TABLE kh_events ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "events_select" ON kh_events
-  FOR SELECT USING (true);
-
-CREATE POLICY "events_insert" ON kh_events
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "events_update" ON kh_events
-  FOR UPDATE USING (true) WITH CHECK (true);
-
--- No DELETE policy → anon cannot delete events
-
--- kh_bookings
-ALTER TABLE kh_bookings ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "bookings_select" ON kh_bookings
-  FOR SELECT USING (true);
-
-CREATE POLICY "bookings_insert" ON kh_bookings
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "bookings_update" ON kh_bookings
-  FOR UPDATE USING (true) WITH CHECK (true);
-
--- No DELETE policy → anon cannot delete bookings
-
--- kh_organisers
-ALTER TABLE kh_organisers ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "organisers_select" ON kh_organisers
-  FOR SELECT USING (true);
-
-CREATE POLICY "organisers_insert" ON kh_organisers
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "organisers_update" ON kh_organisers
-  FOR UPDATE USING (true) WITH CHECK (true);
-
--- No DELETE policy → anon cannot delete organisers
-
-
--- ── Done ────────────────────────────────────────────────────────
--- After running this:
--- • Admin login tokens are stored server-side
--- • Payment amounts verified server-side before Razorpay charges
--- • DELETE blocked on all 4 main tables — bulk-delete attacks prevented
--- • SELECT / INSERT / UPDATE work as before for the app
+-- ── 3. Row Level Security — SUPERSEDED, see header ───────────────
+-- The original anon INSERT/UPDATE "USING (true)" policies that used to
+-- live here for kh_halls, kh_events, kh_bookings and kh_organisers have
+-- been removed from this file. Re-running them would reopen holes already
+-- closed by kh_admin_lockdown_migration.sql, organiser_scoped_access_migration.sql,
+-- kh_halls_organiser_scoping.sql, kh_bookings_insert_lockdown.sql and
+-- kh_bookings_payment_lockdown.sql. For a fresh environment, run the
+-- dated migration files in order instead of this section.
