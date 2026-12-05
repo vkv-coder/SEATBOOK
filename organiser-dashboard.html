@@ -1693,13 +1693,18 @@ function resetFoodForm(){
 }
 
 async function loadFoodOrders(){
-  const {data:orders} = await sb.from('kh_food_orders')
+  const {data:orders,error} = await sb.from('kh_food_orders')
     .select('*').eq('event_id',foodEventId)
     .eq('status','confirmed')
     .order('created_at',{ascending:false});
 
   const wrap = document.getElementById('food-orders-wrap');
   const list = document.getElementById('food-orders-list');
+  if(error){
+    wrap.style.display='block';
+    list.innerHTML='<div class="empty-card"><div class="empty-icon">⚠️</div><div class="empty-title">Could not load food orders</div><div class="empty-sub">Please refresh and try again.</div></div>';
+    return;
+  }
   if(!orders||orders.length===0){ wrap.style.display='none'; return; }
 
   wrap.style.display='block';

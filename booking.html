@@ -1564,8 +1564,12 @@ async function saveOpenPaidBooking(name,mobile,email,seatKeys,amt){
 
 // ── Standalone food-only booking ──
 async function loadFoodOnlyPanel(){
-  const{data:fi}=await sb.from('kh_food_items').select('*').eq('event_id',eventId).eq('is_active',true).maybeSingle();
-  if(!fi){document.getElementById('fo-no-food').style.display='block';document.getElementById('fo-pay-btn').style.display='none';return;}
+  const{data:fi,error:fiErr}=await sb.from('kh_food_items').select('*').eq('event_id',eventId).eq('is_active',true).maybeSingle();
+  if(fiErr||!fi){
+    const noFoodEl=document.getElementById('fo-no-food');
+    noFoodEl.textContent=fiErr?'Could not load food booking — please refresh and try again.':'Food booking is not active for this event.';
+    noFoodEl.style.display='block';document.getElementById('fo-pay-btn').style.display='none';return;
+  }
   eventFoodItem=fi;
   document.getElementById('fo-paid-name').textContent=fi.paid_item_name||'Food item';
   document.getElementById('fo-food-card').style.display='block';

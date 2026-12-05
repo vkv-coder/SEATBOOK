@@ -418,9 +418,15 @@ function foodQtyChange(delta){
 }
 
 async function loadPrevFoodOrders(){
-  const {data:orders} = await sb.from('kh_food_orders')
+  const {data:orders,error} = await sb.from('kh_food_orders')
     .select('*').eq('booking_id',bookingId).eq('status','confirmed')
     .order('created_at',{ascending:false});
+  if(error){
+    const wrap = document.getElementById('food-prev-orders');
+    wrap.style.display='block';
+    document.getElementById('food-prev-list').innerHTML='<div style="font-size:12px;color:var(--muted,#777);">Could not check for previous food orders — if you already paid, please refresh before ordering again.</div>';
+    return;
+  }
   if(!orders||orders.length===0) return;
 
   const wrap = document.getElementById('food-prev-orders');

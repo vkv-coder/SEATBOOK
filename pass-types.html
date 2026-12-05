@@ -131,10 +131,10 @@ async function loginWithSession(session){
 }
 
 async function loadEvents(){
-  const{data}=await sb.from('kh_events').select('id,name,from_date,to_date,event_date').eq('organiser_id',currentOrganiser.id).order('event_date',{ascending:false});
+  const{data,error}=await sb.from('kh_events').select('id,name,from_date,to_date,event_date').eq('organiser_id',currentOrganiser.id).order('event_date',{ascending:false});
   events=data||[];
   const sel=document.getElementById('event-select');
-  sel.innerHTML=events.map(ev=>`<option value="${ev.id}">${esc(ev.name)}</option>`).join('')||'<option value="">No events yet</option>';
+  sel.innerHTML=events.map(ev=>`<option value="${ev.id}">${esc(ev.name)}</option>`).join('')||(error?'<option value="">Could not load events — refresh and try again</option>':'<option value="">No events yet</option>');
   const preselect=new URLSearchParams(window.location.search).get('event');
   if(preselect&&events.some(ev=>ev.id===preselect)) sel.value=preselect;
   if(events.length) onEventChange();

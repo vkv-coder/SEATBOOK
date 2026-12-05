@@ -909,8 +909,10 @@ async function loginWithSession(session) {
   showScreen('screen-home');
 }
 
+let hallsLoadFailed = false;
 async function loadHalls() {
-  const { data: halls } = await sb.from('kh_halls').select('id, name, city, layout_json').eq('organiser_id', currentOrg.id).order('name');
+  const { data: halls, error } = await sb.from('kh_halls').select('id, name, city, layout_json').eq('organiser_id', currentOrg.id).order('name');
+  hallsLoadFailed = !!error;
   allHalls = halls || [];
 }
 
@@ -923,7 +925,7 @@ function applyHallAvailability() {
   hallBtn.disabled = !hasHalls;
   hallBtn.style.opacity = hasHalls ? '1' : '0.4';
   hallBtn.style.cursor = hasHalls ? 'pointer' : 'not-allowed';
-  hallBtn.title = hasHalls ? '' : 'No venue allotted to you yet — contact admin to add one.';
+  hallBtn.title = hallsLoadFailed ? 'Could not load your venues — please refresh and try again.' : hasHalls ? '' : 'No venue allotted to you yet — contact admin to add one.';
 }
 
 // ── LOGIN ──
