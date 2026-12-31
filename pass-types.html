@@ -150,9 +150,14 @@ async function onEventChange(){
 }
 
 async function loadPassTypesFor(eventId){
-  const{data}=await sb.from('kh_open_pass_types').select('*').eq('event_id',eventId).order('created_at');
+  const{data,error}=await sb.from('kh_open_pass_types').select('*').eq('event_id',eventId).order('created_at');
   const list=document.getElementById('pt-list');
   const card=document.getElementById('existing-card');
+  if(error){
+    card.style.display='block';
+    list.innerHTML='<div class="pt-row">⚠️ Could not load existing pass types — refresh before adding a new one, to avoid creating a duplicate. <a href="javascript:loadPassTypesFor(document.getElementById(\'event-select\').value)">Retry</a></div>';
+    return;
+  }
   if(!data||!data.length){card.style.display='none';return;}
   card.style.display='block';
   list.innerHTML=data.map(pt=>`

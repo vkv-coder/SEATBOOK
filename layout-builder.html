@@ -464,7 +464,11 @@ let highlightSecId=null;
 async function loadHalls() {
   const sel = document.getElementById('hall-sel');
   const { data, error } = await sb.from('kh_halls').select('id,name,city').order('name');
-  if (error || !data || !data.length) {
+  if (error) {
+    sel.innerHTML = '<option value="">— Could not load halls, refresh and try again —</option>';
+    return;
+  }
+  if (!data || !data.length) {
     sel.innerHTML = '<option value="">— No halls found —</option>';
     return;
   }

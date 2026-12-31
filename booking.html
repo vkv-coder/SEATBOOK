@@ -1739,11 +1739,18 @@ let selectedPassDay=null; // 'full' or 'YYYY-MM-DD'
 function openQtyChange(delta){const n=openQty+delta;if(n<1||n>4)return;openQty=n;document.getElementById('open-qty-display').textContent=n;updatePassPriceDisplay();}
 
 async function loadPassTypes(){
+  let passLoadFailed=false;
   try{
-    const{data}=await sb.from('kh_open_pass_types').select('*').eq('event_id',eventId).eq('active',true).order('label');
+    const{data,error}=await sb.from('kh_open_pass_types').select('*').eq('event_id',eventId).eq('active',true).order('label');
+    if(error)throw error;
     openPassTypes=data||[];
-  }catch(e){openPassTypes=[];}
+  }catch(e){console.error(e);openPassTypes=[];passLoadFailed=true;}
   const wrap=document.getElementById('pass-type-wrap');
+  if(passLoadFailed){
+    wrap.style.display='block';
+    document.getElementById('pass-type-chips').innerHTML='<div style="font-size:13px;color:var(--text-light,#888);padding:8px 0">⚠️ Could not load passes. <a href="javascript:loadPassTypes()">Retry</a></div>';
+    document.getElementById('pass-day-wrap').style.display='none';document.getElementById('pass-price-display').style.display='none';selectedPassType=null;return;
+  }
   if(!openPassTypes.length){wrap.style.display='none';document.getElementById('pass-day-wrap').style.display='none';document.getElementById('pass-price-display').style.display='none';selectedPassType=null;return;}
   wrap.style.display='block';
   const chips=document.getElementById('pass-type-chips');

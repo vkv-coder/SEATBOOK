@@ -514,7 +514,7 @@ async function loadOrgs() {
   const { data, error } = await sb.from('kh_organisers')
     .select('id,name,contact_1_name,contact_1_mobile,email_1,event_type,status')
     .order('created_at', { ascending: false });
-  if (error) { console.error(error); return; }
+  if (error) { console.error(error); document.getElementById('org-list').innerHTML = '<div class="loading-row">⚠️ Could not load organisers. <a href="javascript:loadOrgs()">Retry</a></div>'; return; }
   allOrgs = data || [];
   renderOrgs();
   updateOverview();
@@ -626,7 +626,7 @@ async function loadEvents() {
   const { data, error } = await sb.from('kh_events')
     .select('id,name,event_date,event_time,status,organiser_id,hall_id')
     .order('event_date', { ascending: false });
-  if (error) { console.error(error); return; }
+  if (error) { console.error(error); document.getElementById('ev-list').innerHTML = '<div class="loading-row">⚠️ Could not load events. <a href="javascript:loadEvents()">Retry</a></div>'; return; }
   allEvents = data || [];
 
   // Build hall name map
@@ -736,7 +736,7 @@ async function loadHalls() {
   const { data, error } = await sb.from('kh_halls')
     .select('id,name,city,capacity')
     .order('name');
-  if (error) { console.error(error); return; }
+  if (error) { console.error(error); document.getElementById('hall-list').innerHTML = '<div class="loading-row">⚠️ Could not load halls. <a href="javascript:loadHalls()">Retry</a></div>'; return; }
   allHalls = data || [];
   renderHalls();
 }

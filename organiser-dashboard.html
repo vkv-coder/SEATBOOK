@@ -1589,10 +1589,19 @@ function closeFoodModal(e){
 }
 
 async function loadFoodItem(){
-  const {data} = await sb.from('kh_food_items').select('*').eq('event_id',foodEventId).maybeSingle();
-  currentFoodItem = data || null;
+  const {data,error} = await sb.from('kh_food_items').select('*').eq('event_id',foodEventId).maybeSingle();
   const wrap = document.getElementById('food-current-wrap');
   const formWrap = document.getElementById('food-form-wrap');
+  if(error){
+    currentFoodItem = null;
+    wrap.style.display='none';
+    formWrap.style.display='block';
+    document.getElementById('food-form-title').textContent='Add food combo';
+    document.getElementById('food-form-err').textContent='⚠️ Could not check for an existing food combo — please retry before adding one, to avoid creating a duplicate.';
+    document.getElementById('food-form-err').style.display='block';
+    return;
+  }
+  currentFoodItem = data || null;
   if(data){
     document.getElementById('food-current-paid').textContent = data.paid_item_name + (data.paid_item_original_price ? '  —  ₹'+fmt(data.discounted_price||data.paid_item_price)+' advance  (₹'+fmt(data.paid_item_original_price)+' at counter)' : '');
     document.getElementById('food-current-free').textContent = data.free_item_name ? '+ '+data.free_item_name+' FREE with every order' : 'No free item';
